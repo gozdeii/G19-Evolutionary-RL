@@ -1,0 +1,17 @@
+{
+  "default": {
+    "alpha": 0.1,
+    "gamma": 0.99,
+    "eps_decay": 0.99
+  },
+  "random": {
+    "alpha": 0.16633350233627753,
+    "gamma": 0.9717726055476275,
+    "eps_decay": 0.9536046608046601
+  },
+  "grid": {
+    "alpha": 0.3,
+    "gamma": 0.99,
+    "eps_decay": 0.99
+  }
+}
