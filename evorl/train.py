@@ -158,13 +158,15 @@ def run(params, maps, seeds, potential=None):
     return rows
 
 
-def fitness(params, maps=None, seeds=(0, 1, 2), potential=None):
+def fitness(params, maps=None, seeds=(0, 1, 2, 3, 4), potential=None):
     """
     GA, rastgele arama ve grid search icin TEK SAYILIK PUAN.
     Sadece EGITIM haritalarinda hesaplanir (test haritalarina dokunmaz!).
-    Puan = egitim sonrasi ortalama odul. Yuksek = daha iyi.
+    Puan = egitim sonrasi ortalama odul (final_return)
+         + egitim boyunca ortalama basari (auc_success, ogrenme hizi).
+    5 seed uzerinden ortalama. Yuksek = daha iyi.
     """
     if maps is None:
         maps = train_maps()
     rows = run(params, maps, seeds, potential)
-    return float(np.mean([r["final_return"] for r in rows]))
+    return float(np.mean([r["final_return"] + r["auc_success"] for r in rows]))
