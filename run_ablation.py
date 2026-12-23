@@ -6,7 +6,7 @@ Soru: Iyilesme nereden geliyor? Parametre evriminden mi, odul evriminden mi, iki
   kosul    evrilen genler                 digerleri
   none     -                              hepsi varsayilan (normal Q-learning)
   ga       alpha, gamma, eps_decay        odul sekillendirme yok
-  reward   w_goal (odul agirligi)         parametreler varsayilan
+  reward   w_goal, w_pit (Nehir)          parametreler varsayilan
   both     hepsi                          -
 
 Adalet: her kosul AYNI GA'yi ve AYNI butceyi (en fazla BUDGET fitness cagrisi) kullanir, arama yalnizca egitim
@@ -33,19 +33,8 @@ from evorl import evaluate as ev
 from evorl.baselines import BUDGET, PARAM_SPACE
 from evorl.ga import ga_search
 from evorl.maps import test_maps
-from evorl.reward import potential
+from evorl.reward import REWARD_SPACE, make_potential      # Nehir'in modulu: w_goal, w_pit
 from evorl.train import DEFAULT_PARAMS, fitness, run
-
-# Nehir'in potansiyeli sabit: phi = -(hedefe uzaklik / en buyuk uzaklik).
-# Evrimlestirebilmek icin onune tek bir gen koyuyoruz: phi_w = w_goal * phi.
-# w_goal = 0 -> sekillendirme yok, 1 -> Nehir'in fonksiyonu aynen, 2 -> iki kat guclu.
-REWARD_SPACE = {"w_goal": (0.0, 2.0)}
-
-
-def make_potential(genes):
-    w = genes["w_goal"]
-    return lambda env, s: w * potential(env, s)
-
 
 SPACES = {"ga": PARAM_SPACE, "reward": REWARD_SPACE, "both": {**PARAM_SPACE, **REWARD_SPACE}}
 NAMES = {"none": "Hiçbiri", "ga": "Yalnız parametre", "reward": "Yalnız ödül", "both": "İkisi birlikte"}

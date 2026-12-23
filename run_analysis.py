@@ -14,6 +14,7 @@ import pandas as pd
 
 from evorl import evaluate as ev
 from evorl.maps import train_maps
+from evorl.reward import REWARD_SPACE, make_potential
 from evorl.train import fitness
 
 with open("results/best_params.json") as f:
@@ -40,14 +41,17 @@ summary.to_csv("results/summary.csv", index=False)
 comparison.to_csv("results/comparison.csv", index=False)
 
 # Uc sutun da AYNI olcu: fitness puani = final_return + auc_success (bkz. train.fitness)
-# Genelleme: best_params.json'daki yontemler (potential kullanan yontemler burada yok)
+# Genelleme: best_params.json'daki yontemler. Odul genleri (w_goal, w_pit) varsa phi kurulur.
 print("Genelleme olcumu...")
 gen = []
 for m, p in best.items():
-    tr, _ = ev.measure(m, p, maps=train_maps(), save=False)
+    genes = {k: v for k, v in p.items() if k in REWARD_SPACE}
+    p = {k: v for k, v in p.items() if k not in REWARD_SPACE}
+    phi = make_potential(genes) if genes else None
+    tr, _ = ev.measure(m, p, potential=phi, maps=train_maps(), save=False)
     te = runs[runs.method == m]
     if len(te):
-        gen.append(dict(method=m, search_score=fitness(p), train_new_seeds=(tr.final_return + tr.auc_success).mean(),
+        gen.append(dict(method=m, search_score=fitness(p, potential=phi), train_new_seeds=(tr.final_return + tr.auc_success).mean(),
                         test=(te.final_return + te.auc_success).mean()))
 gen = pd.DataFrame(gen)
 gen.to_csv("results/generalization.csv", index=False)
