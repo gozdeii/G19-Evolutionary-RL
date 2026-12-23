@@ -252,7 +252,7 @@ def plot_by_map(runs, name="harita_bazinda"):
 def plot_generalization(gen, name="genelleme"):
     """Aramanin gordugu puan -> ayni haritalar yeni seed -> yeni haritalar.
     Dusus 1->2 arasindaysa sorun az seed (sans), 2->3 arasindaysa haritalarin farki."""
-    steps = ["Eğitim haritaları\nseed 0-2 (arama puanı)", "Eğitim haritaları\nyeni 10 seed", "Test haritaları\nyeni 10 seed"]
+    steps = ["Eğitim haritaları\nseed 0-4 (arama puanı)", "Eğitim haritaları\nyeni 10 seed", "Test haritaları\nyeni 10 seed"]
     cols = ["search_score", "train_new_seeds", "test"]
     fig, ax = plt.subplots(figsize=(7.2, 4))
     for _, r in gen.iterrows():
@@ -261,7 +261,7 @@ def plot_generalization(gen, name="genelleme"):
     _style(ax)
     ax.set_xticks(range(3), steps)
     ax.set_xlim(-0.3, 2.3)
-    ax.set_ylabel("Ortalama son ödül", color=INK2)
+    ax.set_ylabel("Fitness puanı (son ödül + ort. başarı)", color=INK2)
     ax.set_title("Arama puanı yeni seed ve yeni haritada ne kadar korunuyor?", loc="left", fontsize=11, color=INK)
     ax.legend(frameon=False, labelcolor=INK2)
     _save(fig, name)

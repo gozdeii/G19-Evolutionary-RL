@@ -1,6 +1,6 @@
 """
 optimal_return.py - Her haritada ULASILABILECEK EN YUKSEK ortalama odul (Sila)
-Deger yinelemesi (AIMA, MDP bolumu), 100 adim siniri, slip=0.2. Fitness puaninin tavani budur.
+Deger yinelemesi (AIMA, MDP bolumu), 100 adim siniri, slip=0.2. final_return'un beklenen tavani budur.
 """
 import numpy as np
 from evorl.maps import train_maps,test_maps

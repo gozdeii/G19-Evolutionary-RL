@@ -39,6 +39,7 @@ summary, comparison = ev.summarize(runs), ev.compare(runs)
 summary.to_csv("results/summary.csv", index=False)
 comparison.to_csv("results/comparison.csv", index=False)
 
+# Uc sutun da AYNI olcu: fitness puani = final_return + auc_success (bkz. train.fitness)
 # Genelleme: best_params.json'daki yontemler (potential kullanan yontemler burada yok)
 print("Genelleme olcumu...")
 gen = []
@@ -46,8 +47,8 @@ for m, p in best.items():
     tr, _ = ev.measure(m, p, maps=train_maps(), save=False)
     te = runs[runs.method == m]
     if len(te):
-        gen.append(dict(method=m, search_score=fitness(p), train_new_seeds=tr.final_return.mean(),
-                        test=te.final_return.mean()))
+        gen.append(dict(method=m, search_score=fitness(p), train_new_seeds=(tr.final_return + tr.auc_success).mean(),
+                        test=(te.final_return + te.auc_success).mean()))
 gen = pd.DataFrame(gen)
 gen.to_csv("results/generalization.csv", index=False)
 

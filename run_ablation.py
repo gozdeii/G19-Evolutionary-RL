@@ -6,15 +6,15 @@ Soru: Iyilesme nereden geliyor? Parametre evriminden mi, odul evriminden mi, iki
   kosul    evrilen genler                 digerleri
   none     -                              hepsi varsayilan (normal Q-learning)
   ga       alpha, gamma, eps_decay        odul sekillendirme yok
-  reward   odul genleri                   parametreler varsayilan
+  reward   w_goal (odul agirligi)         parametreler varsayilan
   both     hepsi                          -
 
-Adalet: her kosul AYNI butceyi (BUDGET fitness cagrisi) kullanir, arama yalnizca egitim
+Adalet: her kosul AYNI GA'yi ve AYNI butceyi (en fazla BUDGET fitness cagrisi) kullanir, arama yalnizca egitim
 haritalarinda yapilir, test her zaman ORIJINAL odulle olculur.
 Tekrar: arama 10 farkli GA seed'i ile bastan yapilir. Tek arama sansli/sanssiz olabilir;
 bu yuzden istatistik birimi GA calistirmasidir (n = 10).
 
-    python run_ablation.py            # tam deney (2 cekirdekte ~10-15 dk)
+    python run_ablation.py            # tam deney (2 cekirdekte ~20 dk)
     python run_ablation.py --quick    # 1-2 dk'lik deneme, sonuc dosyalarina dokunmaz
     python run_ablation.py --plot     # yalnizca tablo ve grafik
 
@@ -31,24 +31,27 @@ import pandas as pd
 
 from evorl import evaluate as ev
 from evorl.baselines import BUDGET, PARAM_SPACE
+from evorl.ga import ga_search
 from evorl.maps import test_maps
+from evorl.reward import potential
 from evorl.train import DEFAULT_PARAMS, fitness, run
 
-# ===================== BAGLANTI NOKTASI =====================
-# Mohamed ve Nehir'in kodu gelince SADECE bu satirlar degisecek. Beklenen imzalar:
-#   evolve(space, score, budget, seed) -> (en_iyi_genler_sozlugu, puan)
-#   make_potential(genler)             -> phi(env, state)
-#   REWARD_SPACE = {"gen": (alt, ust), ...}
-from evorl.ablation_temp import REWARD_SPACE, evolve, make_potential
-TEMPORARY = True      # gercek moduller baglaninca False yap (grafikteki "geçici" uyarisi kalkar)
-# ============================================================
+# Nehir'in potansiyeli sabit: phi = -(hedefe uzaklik / en buyuk uzaklik).
+# Evrimlestirebilmek icin onune tek bir gen koyuyoruz: phi_w = w_goal * phi.
+# w_goal = 0 -> sekillendirme yok, 1 -> Nehir'in fonksiyonu aynen, 2 -> iki kat guclu.
+REWARD_SPACE = {"w_goal": (0.0, 2.0)}
+
+
+def make_potential(genes):
+    w = genes["w_goal"]
+    return lambda env, s: w * potential(env, s)
+
 
 SPACES = {"ga": PARAM_SPACE, "reward": REWARD_SPACE, "both": {**PARAM_SPACE, **REWARD_SPACE}}
 NAMES = {"none": "Hiçbiri", "ga": "Yalnız parametre", "reward": "Yalnız ödül", "both": "İkisi birlikte"}
 GA_SEEDS = list(range(10))
 KEEP = list(ev.METRICS)
-# Gecici sonuclar ayri dosyada durur; gercek modullerin sonuclariyla karismaz
-OUT = "results/ablation_temp" if TEMPORARY else "results/ablation"
+OUT = "results/ablation"
 
 
 def split(genes):
@@ -73,27 +76,35 @@ def job(args):
     cond, ga_seed, budget, seeds = args
     if cond == "none":
         return test_rows(cond, -1, {}, seeds), None
-    genes, s = evolve(SPACES[cond], score, budget, ga_seed)
+    genes, s, _ = ga_search(SPACES[cond], score, budget, seed=ga_seed, verbose=False)   # Mohamed'in GA'si
     return test_rows(cond, ga_seed, genes, seeds), dict(condition=cond, ga_seed=ga_seed, train_fitness=s, **genes)
 
 
 def analyse(rows):
-    """Her GA calistirmasi icin 40 testin (4 harita x 10 seed) ortalamasi; sonra GA'lar arasi istatistik."""
+    """Iki ayri guven araligi:
+    ci_*      : GA calistirmalari arasi (n = 10). "Aramayi bastan yapsak ayni sonuc cikar mi?"
+    ci_seed_* : test seed'leri arasi (n = 10). "Baska egitim/test seed'lerinde ayni sonuc cikar mi?"
+    Bir farka guvenmek icin IKISI de 0'i disarida birakmali."""
     base = rows[rows.condition == "none"]
     arms = rows[rows.condition != "none"].groupby(["condition", "ga_seed"])[KEEP].mean()
     out = []
     for metric in KEEP:
         b = base[metric].mean()
         t = arms[metric].unstack(0)
-        effects = {
+        q = rows.groupby(["condition", "seed"])[metric].mean().unstack(0)
+        # etkilesim > 0 (odul icin): birlikte, tek tek katkilarin toplamindan fazla
+        diffs = lambda t, b: {
             "ga - none": t.ga - b, "reward - none": t.reward - b, "both - none": t.both - b,
             "both - ga": t.both - t.ga, "both - reward": t.both - t.reward,
-            "etkilesim": t.both - t.ga - t.reward + b,   # 0'dan buyukse birlikte, tek tek toplamdan fazla
+            "etkilesim": t.both - t.ga - t.reward + b,
         }
+        effects, by_seed = diffs(t, b), diffs(q, q["none"])
         out.append(dict(metric=metric, effect="none (duzey)", mean=b))
         for name, d in effects.items():
             m, sd, lo, hi = ev.mean_ci(d)
-            out.append(dict(metric=metric, effect=name, mean=m, std=sd, ci_low=lo, ci_high=hi))
+            _, _, slo, shi = ev.mean_ci(by_seed[name])
+            out.append(dict(metric=metric, effect=name, mean=m, std=sd, ci_low=lo, ci_high=hi,
+                            ci_seed_low=slo, ci_seed_high=shi))
     return arms, pd.DataFrame(out)
 
 
@@ -120,11 +131,8 @@ def plot(rows, arms):
         ax.set_title(f"{title}\n({'yüksek' if up else 'düşük'} = iyi)", loc="left", fontsize=10, color=ev.INK)
         ax.set_yticks(range(3), [NAMES[c] for c in conds])
     axes[0].set_ylim(2.75, -0.5)
-    if TEMPORARY:
-        fig.text(0.5, -0.03, "GEÇİCİ SONUÇ: yedek GA ve yedek ödül fonksiyonu ile üretildi",
-                 ha="center", fontsize=9, color=ev.INK)
     fig.tight_layout()
-    ev._save(fig, "ablasyon_gecici" if TEMPORARY else "ablasyon")
+    ev._save(fig, "ablasyon")
 
 
 if __name__ == "__main__":
