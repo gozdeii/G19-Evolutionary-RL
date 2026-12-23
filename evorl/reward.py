@@ -81,4 +81,4 @@ def potential(env, state):
     phi = -distance / max_distance
 
     return float(phi)
-s
+
