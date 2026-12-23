@@ -34,9 +34,13 @@ print("\nBulunan en iyi ayarlar:")
 for name, p in methods.items():
     print(f"  {name:8s} {fmt(p)}")
 
-# En iyi ayarlari kaydet (Mohamed/Nehir kendi sonuclarini buraya ekleyebilir)
-with open("results/best_params.json", "w") as f:
-    json.dump(methods, f, indent=2)
+# En iyi ayarlari kaydet. Dosyadaki diger yontemlerin kayitlari (ga, reward...) korunur,
+# sadece bu dosyanin uc yontemi guncellenir.
+path = "results/best_params.json"
+saved = json.load(open(path)) if os.path.exists(path) else {}
+saved.update(methods)
+with open(path, "w") as f:
+    json.dump(saved, f, indent=2)
 
 # Arama gecmisini kaydet (hangi ayar kac puan aldi)
 with open("results/search_history.csv", "w", newline="") as f:
